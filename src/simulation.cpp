@@ -44,7 +44,7 @@ void Simulation::add_random_particles(std::size_t count) {
     static std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<float> x(30.0F, std::max(31.0F, world_size_.x - 30.0F));
     std::uniform_real_distribution<float> y(30.0F, std::max(31.0F, world_size_.y - 30.0F));
-    std::array<double, particle_types.size()> weights{};
+    std::array<double, static_cast<std::size_t>(ParticleType::Count)> weights{};
     for (std::size_t i = 0; i < weights.size(); ++i) weights[i] = particle_types[i].rarity;
     std::discrete_distribution<std::size_t> pick(weights.begin(), weights.end());
     for (std::size_t i = 0; i < count; ++i)
@@ -79,8 +79,13 @@ bool Simulation::can_bond(const Particle& a, const Particle& b,
         const auto& group = molecules_[a_select ? molecule_a : molecule_b];
         if (group.particle_indices.size() >= 3) return false;
         std::size_t existing_links = 0;
-        for (const auto& bond : bonds_)
-            if (bond.a == selector.id || bond.b == selector.id) ++existing_links;
+        for (const auto& bond : bonds_) {
+            if (bond.a != selector.id && bond.b != selector.id) continue;
+            ++existing_links;
+            const auto other_id = bond.a == selector.id ? bond.b : bond.a;
+            if (other_id > 0 && other_id <= particles_.size() &&
+                particles_[other_id - 1].type != candidate.type) return false;
+        }
         if (existing_links >= 2) return false;
         // Le second partenaire doit etre du meme type que le premier.
         for (const auto index : group.particle_indices) {
@@ -89,7 +94,7 @@ bool Simulation::can_bond(const Particle& a, const Particle& b,
         }
     }
 
-    std::array<bool, particle_types.size()> seen{};
+    std::array<bool, static_cast<std::size_t>(ParticleType::Count)> seen{};
     for (const auto index : molecules_[molecule_a].particle_indices) seen[index_of(particles_[index].type)] = true;
     for (const auto index : molecules_[molecule_b].particle_indices) seen[index_of(particles_[index].type)] = true;
     seen[index_of(ta)] = true; seen[index_of(tb)] = true;
@@ -120,7 +125,7 @@ void Simulation::update_molecules() {
         if (inserted) {
             Molecule m;
             m.id = next_molecule_id_++;
-            m.type_counts.resize(particle_types.size(), 0);
+            m.type_counts.resize(static_cast<std::size_t>(ParticleType::Count), 0);
             next.push_back(std::move(m));
         }
         auto& m = next[it->second];
@@ -162,7 +167,9 @@ void Simulation::update_molecules() {
 
             life_blueprint_.emerged = true;
             life_blueprint_.founder_molecule_id = m.id;
-            life_blueprint_.inputs = "Potrom (structure), Orgen (transport)";
+            life_blueprint_.inputs = "Potrom (structure)";
+            if (m.type_counts[index_of(ParticleType::Orgen)] > 0)
+                life_blueprint_.inputs += ", Orgen (transport thermique)";
             if (m.type_counts[index_of(ParticleType::Droitium)] > 0)
                 life_blueprint_.inputs += ", Droitium (mobilite thermique)";
             life_blueprint_.outputs = "Assemblages renforces";
@@ -226,7 +233,7 @@ void Simulation::update_bonds() {
                 if (a.type == ParticleType::Potrom || b.type == ParticleType::Potrom) strength *= 1.7F;
                 if (a.type == ParticleType::Gravitron && b.type == ParticleType::Gravitron) strength *= 2.5F;
                 if (a.type == ParticleType::Brisonium || b.type == ParticleType::Brisonium) strength *= 0.5F;
-                std::array<bool, particle_types.size()> combined_types{};
+                std::array<bool, static_cast<std::size_t>(ParticleType::Count)> combined_types{};
                 for (const auto index : molecules_[molecule_of[i]].particle_indices)
                     combined_types[index_of(particles_[index].type)] = true;
                 for (const auto index : molecules_[molecule_of[j]].particle_indices)
@@ -337,7 +344,9 @@ void Simulation::update(float delta_seconds) {
         // la temperature cible depend de sa sortie fonctionnelle.
         const float target = life_blueprint_.outputs.find("chaleur") != std::string::npos ? 32.0F : 22.0F;
         environment_temperature_ += (target - environment_temperature_) * 0.002F * dt;
-        life_blueprint_.efficiency = std::min(1.0F, life_blueprint_.efficiency + dt * 0.0008F);
+        const float thermal_fitness = clamp01(1.0F - std::abs(environment_temperature_ - target) / 45.0F);
+        life_blueprint_.efficiency = std::min(1.0F,
+            life_blueprint_.efficiency + dt * 0.0008F * thermal_fitness);
     }
     // Heater + Potrom is a local heat source. Orgen distributes part of it.
     for (const auto& bond : bonds_) {
