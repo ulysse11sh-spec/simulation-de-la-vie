@@ -40,6 +40,35 @@ void Simulation::add_particle(ParticleType type, sf::Vector2f position) {
     particles_.push_back({next_particle_id_++, type, position, {}, environment_temperature_, 0.0F});
 }
 
+bool Simulation::move_particle(std::uint32_t id, sf::Vector2f position) {
+    const auto found = std::find_if(particles_.begin(), particles_.end(),
+        [id](const Particle& particle) { return particle.id == id; });
+    if (found == particles_.end()) return false;
+    found->position = position;
+    found->velocity = {};
+    keep_inside(*found);
+    return true;
+}
+
+bool Simulation::remove_particle(std::uint32_t id) {
+    if (id == 0 || id >= next_particle_id_) return false;
+    const auto found = std::find_if(particles_.begin(), particles_.end(),
+        [id](const Particle& particle) { return particle.id == id; });
+    if (found == particles_.end()) return false;
+    particles_.erase(found);
+    bonds_.erase(std::remove_if(bonds_.begin(), bonds_.end(),
+        [id](const Bond& bond) { return bond.a == id || bond.b == id; }), bonds_.end());
+    for (auto& bond : bonds_) {
+        if (bond.a > id) --bond.a;
+        if (bond.b > id) --bond.b;
+    }
+    for (auto& particle : particles_) if (particle.id > id) --particle.id;
+    --next_particle_id_;
+    molecule_birth_.clear();
+    update_molecules();
+    return true;
+}
+
 void Simulation::add_random_particles(std::size_t count) {
     static std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<float> x(30.0F, std::max(31.0F, world_size_.x - 30.0F));
@@ -213,8 +242,12 @@ void Simulation::update_bonds() {
                                          static_cast<std::size_t>(bond.b - 1)) != molecule.particle_indices.end();
             if (has_a && has_b) { molecular_stability = molecule.stability; break; }
         }
-        const float break_distance = (protected_link ? 55.0F : 37.0F) *
-                                     bond.strength * std::max(0.25F, molecular_stability);
+        // Une liaison possede une longueur maximale reelle : la force du
+        // lien l'augmente un peu, mais ne peut jamais rendre la liaison infinie.
+        const float base_distance = protected_link ? 72.0F : 48.0F;
+        const float strength_bonus = 0.8F + std::min(bond.strength, 5.0F) * 0.08F;
+        const float break_distance = base_distance * strength_bonus *
+                                     std::max(0.25F, molecular_stability);
         return distance > break_distance;
     }), bonds_.end());
 
@@ -348,7 +381,7 @@ void Simulation::integrate(float dt) {
 
 void Simulation::update(float delta_seconds) {
     if (paused_) return;
-    const float dt = std::clamp(delta_seconds, 0.0F, 1.0F / 30.0F);
+    const float dt = std::clamp(delta_seconds, 0.0F, 0.25F);
     simulation_time_ += dt;
     gravity_pulse_ = std::max(0.0F, std::sin(simulation_time_ * 2.2F));
     if (life_blueprint_.emerged) {
