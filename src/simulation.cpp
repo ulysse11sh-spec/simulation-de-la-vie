@@ -173,8 +173,21 @@ void Simulation::update_molecules() {
             if (m.type_counts[index_of(ParticleType::Droitium)] > 0)
                 life_blueprint_.inputs += ", Droitium (mobilite thermique)";
             life_blueprint_.outputs = "Assemblages renforces";
-            if (m.type_counts[index_of(ParticleType::Heater)] > 0)
-                life_blueprint_.outputs += ", chaleur";
+            bool heater_linked_to_potrom = false;
+            for (const auto& bond : bonds_) {
+                if (bond.a == 0 || bond.b == 0 || bond.a > particles_.size() || bond.b > particles_.size()) continue;
+                const auto ta = particles_[bond.a - 1].type;
+                const auto tb = particles_[bond.b - 1].type;
+                if ((ta == ParticleType::Heater && tb == ParticleType::Potrom) ||
+                    (tb == ParticleType::Heater && ta == ParticleType::Potrom)) {
+                    const bool a_inside = std::find(m.particle_indices.begin(), m.particle_indices.end(),
+                                                    static_cast<std::size_t>(bond.a - 1)) != m.particle_indices.end();
+                    const bool b_inside = std::find(m.particle_indices.begin(), m.particle_indices.end(),
+                                                    static_cast<std::size_t>(bond.b - 1)) != m.particle_indices.end();
+                    if (a_inside && b_inside) { heater_linked_to_potrom = true; break; }
+                }
+            }
+            if (heater_linked_to_potrom) life_blueprint_.outputs += ", chaleur";
             if (m.type_counts[index_of(ParticleType::Brisonium)] > 0)
                 life_blueprint_.outputs += ", fragments";
             life_blueprint_.strategy = "Compartiment + structure + catalyse";
