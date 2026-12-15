@@ -50,6 +50,8 @@ public:
     void update(float delta_seconds);
     void add_particle(ParticleType type, sf::Vector2f position);
     void add_random_particles(std::size_t count);
+    bool move_particle(std::uint32_t id, sf::Vector2f position);
+    bool remove_particle(std::uint32_t id);
     void change_environment_temperature(float amount);
     const std::vector<Particle>& particles() const { return particles_; }
     const std::vector<Bond>& bonds() const { return bonds_; }
