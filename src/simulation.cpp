@@ -31,6 +31,7 @@ void Simulation::reset() {
     particles_.clear(); bonds_.clear(); molecules_.clear(); molecule_birth_.clear();
     next_particle_id_ = 1; next_molecule_id_ = 1;
     paused_ = false; simulation_time_ = 0.0F; environment_temperature_ = 20.0F; gravity_pulse_ = 0.0F;
+    life_blueprint_ = {};
     add_random_particles(115);
 }
 
@@ -140,6 +141,33 @@ void Simulation::update_molecules() {
     }
     molecule_birth_.swap(new_births);
     molecules_.swap(next);
+
+    // Regle experimentale de naissance d'une protocellule : un assemblage
+    // d'au moins cinq particules doit reunir Grabium (compartiment), Potrom
+    // (structure), Forcium (resistance) et Catalium (catalyse).
+    if (!life_blueprint_.emerged) {
+        for (const auto& m : molecules_) {
+            const bool has_grab = m.type_counts[index_of(ParticleType::Grabium)] > 0;
+            const bool has_potrom = m.type_counts[index_of(ParticleType::Potrom)] > 0;
+            const bool has_forcium = m.type_counts[index_of(ParticleType::Forcium)] > 0;
+            const bool has_catalium = m.type_counts[index_of(ParticleType::Catalium)] > 0;
+            if (m.particle_indices.size() < 5 || !has_grab || !has_potrom || !has_forcium || !has_catalium)
+                continue;
+
+            life_blueprint_.emerged = true;
+            life_blueprint_.founder_molecule_id = m.id;
+            life_blueprint_.inputs = "Potrom (structure), Orgen (transport)";
+            if (m.type_counts[index_of(ParticleType::Droitium)] > 0)
+                life_blueprint_.inputs += ", Droitium (mobilite thermique)";
+            life_blueprint_.outputs = "Assemblages renforces";
+            if (m.type_counts[index_of(ParticleType::Heater)] > 0)
+                life_blueprint_.outputs += ", chaleur";
+            if (m.type_counts[index_of(ParticleType::Brisonium)] > 0)
+                life_blueprint_.outputs += ", fragments";
+            life_blueprint_.strategy = "Compartiment + structure + catalyse";
+            break;
+        }
+    }
 }
 
 void Simulation::update_bonds() {
@@ -289,6 +317,14 @@ void Simulation::update(float delta_seconds) {
     const float dt = std::clamp(delta_seconds, 0.0F, 1.0F / 30.0F);
     simulation_time_ += dt;
     gravity_pulse_ = std::max(0.0F, std::sin(simulation_time_ * 2.2F));
+    if (life_blueprint_.emerged) {
+        life_blueprint_.age_seconds += dt;
+        // La premiere protocellule modifie doucement son environnement :
+        // la temperature cible depend de sa sortie fonctionnelle.
+        const float target = life_blueprint_.outputs.find("chaleur") != std::string::npos ? 32.0F : 22.0F;
+        environment_temperature_ += (target - environment_temperature_) * 0.002F * dt;
+        life_blueprint_.efficiency = std::min(1.0F, life_blueprint_.efficiency + dt * 0.0008F);
+    }
     // Heater + Potrom is a local heat source. Orgen distributes part of it.
     for (const auto& bond : bonds_) {
         if (bond.a == 0 || bond.b == 0 || bond.a > particles_.size() || bond.b > particles_.size()) continue;
