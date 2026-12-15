@@ -208,6 +208,8 @@ int main() {
                       "   Renforcees : " + std::to_string(stats.reinforced_molecules), x, 87, 12);
             draw_text(window, font, "Temperature monde : " + number(stats.environment_temperature, 1) +
                       " C", x, 107, 12, sf::Color(245, 180, 105));
+            draw_text(window, font, "E editeur | PgUp/PgDn : vitesse du temps", x, 126, 10,
+                      sf::Color(180, 190, 210));
             draw_text(window, font, "MOLECULE SURVOLEE / SELECTIONNEE", x, 145, 12, sf::Color(120, 190, 255));
 
             if (focus_molecule) {
@@ -259,8 +261,6 @@ int main() {
             draw_text(window, font, std::string(editor_mode ? "EDITEUR ACTIF" : "E editeur") +
                       " | type : " + std::string(life::info(editor_particle).name), x, 773, 10,
                       editor_mode ? sf::Color(245, 205, 105) : sf::Color(180, 190, 210));
-            draw_text(window, font, "Editeur : clic ajouter/selectionner, glisser deplacer, clic droit supprimer",
-                      x, 735, 9);
             draw_text(window, font, "FPS " + number(fps, 0), x + 250, 42, 10);
         }
         window.display();
