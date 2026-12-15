@@ -64,7 +64,7 @@ Cette condition est une definition de jeu provisoire, pas une affirmation sur l'
 
 | Touche | Action |
 |---|---|
-| Espace | Pause / reprise |
+| Espace | Pause / reprise |\n| E | Activer / desactiver le mode editeur |\n| PageUp / PageDown | Doubler / diviser la vitesse du temps |
 | R | Reinitialiser |
 | 1 | Ajouter un melange aleatoire |
 | O | Ajouter Orgen |
@@ -88,7 +88,7 @@ Les particules ajoutees apparaissent au centre de la zone de simulation.
 - `include/particle_types.hpp` : catalogue des particules fictives.
 - `include/simulation.hpp` : modeles des particules, molecules et protocellule.
 - `src/simulation.cpp` : forces, liaisons, chaleur et formation des molecules.
-- `src/main.cpp` : fenetre, controles, survol et panneau d'information.
+- `src/main.cpp` : fenetre, controles, mode editeur, vitesse du temps, survol et panneau d'information.
 
 ## Prochaines etapes
 
