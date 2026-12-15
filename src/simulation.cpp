@@ -379,7 +379,9 @@ void Simulation::update(float delta_seconds) {
 
 Statistics Simulation::statistics() const {
     Statistics s;
-    s.particles = particles_.size(); s.bonds = bonds_.size(); s.molecules = molecules_.size();
+    s.particles = particles_.size(); s.bonds = bonds_.size();
+    for (const auto& molecule : molecules_)
+        if (molecule.particle_indices.size() > 1) ++s.molecules;
     float temp = 0.0F;
     for (const auto& p : particles_) temp += p.temperature;
     if (!particles_.empty()) s.average_temperature = temp / static_cast<float>(particles_.size());
