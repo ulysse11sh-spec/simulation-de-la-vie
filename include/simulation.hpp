@@ -25,6 +25,15 @@ struct Molecule {
     float stability{1.0F};
     bool reinforced{};
 };
+struct LifeBlueprint {
+    bool emerged{};
+    std::uint32_t founder_molecule_id{};
+    float age_seconds{};
+    float efficiency{};
+    std::string inputs;
+    std::string outputs;
+    std::string strategy;
+};
 struct Statistics {
     std::size_t particles{};
     std::size_t bonds{};
@@ -46,6 +55,7 @@ public:
     const std::vector<Bond>& bonds() const { return bonds_; }
     const std::vector<Molecule>& molecules() const { return molecules_; }
     Statistics statistics() const;
+    const LifeBlueprint& life_blueprint() const { return life_blueprint_; }
     bool paused() const { return paused_; }
     void toggle_pause() { paused_ = !paused_; }
     float environment_temperature() const { return environment_temperature_; }
@@ -72,5 +82,6 @@ private:
     float simulation_time_{};
     float environment_temperature_{20.0F};
     float gravity_pulse_{};
+    LifeBlueprint life_blueprint_;
 };
 } // namespace life
