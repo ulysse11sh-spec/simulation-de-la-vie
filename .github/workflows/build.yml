@@ -36,3 +36,21 @@ jobs:
 
       - name: Build
         run: cmake --build build --config Release
+
+      - name: Prepare Windows test package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path test-package | Out-Null
+          Copy-Item build/Release/simulation-de-la-vie.exe test-package/
+          Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin" -Filter *.dll | Copy-Item -Destination test-package/
+          Copy-Item README.md test-package/
+
+      - name: Upload Windows test package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation-de-la-vie-windows
+          path: test-package/
+          if-no-files-found: error
+          retention-days: 14
