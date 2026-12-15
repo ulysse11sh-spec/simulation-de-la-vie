@@ -84,22 +84,17 @@ int main() {
         simulation.update(dt);
         window.clear(sf::Color(16, 19, 27));
 
+        const auto& particles = simulation.particles();
         for (const auto& bond : simulation.bonds()) {
-            const auto& particles = simulation.particles();
-            const life::Particle* a = nullptr;
-            const life::Particle* b = nullptr;
-            for (const auto& p : particles) {
-                if (p.id == bond.a) a = &p;
-                if (p.id == bond.b) b = &p;
-                if (a && b) break;
-            }
-            if (a && b) {
-                sf::Vertex line[] = {
-                    sf::Vertex(a->position, sf::Color(115, 125, 145)),
-                    sf::Vertex(b->position, sf::Color(115, 125, 145))
-                };
-                window.draw(line, 2, sf::Lines);
-            }
+            // Les identifiants sont attribues dans l'ordre et aucune particule
+            // n'est supprimee dans cette version : l'acces direct evite une recherche O(N).
+            const auto& a = particles[bond.a - 1];
+            const auto& b = particles[bond.b - 1];
+            sf::Vertex line[] = {
+                sf::Vertex(a.position, sf::Color(115, 125, 145)),
+                sf::Vertex(b.position, sf::Color(115, 125, 145))
+            };
+            window.draw(line, 2, sf::Lines);
         }
 
         for (const auto& p : simulation.particles()) {
