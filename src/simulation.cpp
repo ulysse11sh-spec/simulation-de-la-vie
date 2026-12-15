@@ -65,6 +65,9 @@ bool Simulation::can_bond(const Particle& a, const Particle& b,
                           std::size_t molecule_a, std::size_t molecule_b) const {
     if (molecule_a == molecule_b) return false;
     const auto ta = a.type, tb = b.type;
+    // Gravitron ne se lie qu'a un autre Gravitron.
+    if ((ta == ParticleType::Gravitron && tb != ParticleType::Gravitron) ||
+        (tb == ParticleType::Gravitron && ta != ParticleType::Gravitron)) return false;
     if ((ta == ParticleType::Brisonium && tb != ParticleType::Forcium) ||
         (tb == ParticleType::Brisonium && ta != ParticleType::Forcium)) return false;
 
@@ -75,12 +78,15 @@ bool Simulation::can_bond(const Particle& a, const Particle& b,
         const Particle& candidate = a_select ? b : a;
         const auto& group = molecules_[a_select ? molecule_a : molecule_b];
         if (group.particle_indices.size() >= 3) return false;
-        // Selectium's second partner must match the type of its first partner.
+        std::size_t existing_links = 0;
+        for (const auto& bond : bonds_)
+            if (bond.a == selector.id || bond.b == selector.id) ++existing_links;
+        if (existing_links >= 2) return false;
+        // Le second partenaire doit etre du meme type que le premier.
         for (const auto index : group.particle_indices) {
             if (particles_[index].type == ParticleType::Selectium) continue;
             if (particles_[index].type != candidate.type) return false;
         }
-        (void)selector;
     }
 
     std::array<bool, particle_types.size()> seen{};
@@ -179,7 +185,16 @@ void Simulation::update_bonds() {
         const auto& b = particles_[bond.b - 1];
         const float distance = length(b.position - a.position);
         const bool protected_link = a.type == ParticleType::Forcium || b.type == ParticleType::Forcium;
-        const float break_distance = (protected_link ? 55.0F : 37.0F) * bond.strength;
+        float molecular_stability = 1.0F;
+        for (const auto& molecule : molecules_) {
+            const bool has_a = std::find(molecule.particle_indices.begin(), molecule.particle_indices.end(),
+                                         static_cast<std::size_t>(bond.a - 1)) != molecule.particle_indices.end();
+            const bool has_b = std::find(molecule.particle_indices.begin(), molecule.particle_indices.end(),
+                                         static_cast<std::size_t>(bond.b - 1)) != molecule.particle_indices.end();
+            if (has_a && has_b) { molecular_stability = molecule.stability; break; }
+        }
+        const float break_distance = (protected_link ? 55.0F : 37.0F) *
+                                     bond.strength * std::max(0.25F, molecular_stability);
         return distance > break_distance;
     }), bonds_.end());
 
@@ -248,7 +263,6 @@ void Simulation::apply_forces(float dt) {
                 if (d < 0.01F || d > cell_size) continue;
                 const auto dir = normalized(delta, d);
                 float magnitude = d < min_separation ? (min_separation - d) * 26.0F : 0.0F;
-                const bool bonded = already_bonded(a.id, b.id);
                 if (a.type == ParticleType::Orgen && b.type == ParticleType::Orgen) magnitude -= 4.0F;
                 if ((a.type == ParticleType::Orgen && b.type == ParticleType::Potrom) ||
                     (b.type == ParticleType::Orgen && a.type == ParticleType::Potrom)) magnitude -= 3.0F;
