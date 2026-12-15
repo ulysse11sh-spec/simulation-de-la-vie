@@ -16,26 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install SFML (Ubuntu)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libsfml-dev
-
-      - name: Install SFML (Windows)
-        if: runner.os == 'Windows'
-        run: vcpkg install sfml:x64-windows
-
       - name: Configure (Ubuntu)
         if: runner.os == 'Linux'
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Configure (Windows)
         if: runner.os == 'Windows'
-        run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release --parallel 2
 
       - name: Prepare Windows test package
         if: runner.os == 'Windows'
@@ -43,7 +33,6 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path test-package | Out-Null
           Copy-Item build/Release/simulation-de-la-vie.exe test-package/
-          Get-ChildItem "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin" -Filter *.dll | Copy-Item -Destination test-package/
           Copy-Item README.md test-package/
 
       - name: Upload Windows test package
