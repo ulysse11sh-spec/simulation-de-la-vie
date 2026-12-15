@@ -1,0 +1,58 @@
+name: Build Windows installer and release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install SFML
+        shell: pwsh
+        run: vcpkg install sfml:x64-windows --x-install-root=vcpkg_installed
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$env:GITHUB_WORKSPACE/vcpkg_installed/scripts/buildsystems/vcpkg.cmake" -DVCPKG_INSTALLED_DIR="$env:GITHUB_WORKSPACE/vcpkg_installed" -DVCPKG_TARGET_TRIPLET=x64-windows
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Prepare application payload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/payload | Out-Null
+          Copy-Item build/Release/simulation-de-la-vie.exe dist/payload/
+          Get-ChildItem vcpkg_installed/x64-windows/bin -Filter *.dll | Copy-Item -Destination dist/payload/
+          Copy-Item README.md dist/payload/
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path dist/payload/* -DestinationPath dist/Simulation-de-la-vie-windows.zip -Force
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "installer/SimulationDeLaVie.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/Simulation-de-la-vie-Setup.exe
+            dist/Simulation-de-la-vie-windows.zip
