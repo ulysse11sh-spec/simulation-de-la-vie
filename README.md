@@ -45,7 +45,7 @@ Si CMake ne trouve pas SFML, indique `SFML_DIR` ou configure le prefix de vcpkg.
 
 - `Espace` : pause / reprise
 - `R` : reinitialiser le monde
-- `1` : ajouter de l'hydrogene
+- `1` : ajouter un melange aleatoire d'elements
 - `2` : ajouter du carbone
 - `3` : ajouter de l'azote
 - `4` : ajouter de l'oxygene
@@ -55,7 +55,6 @@ Si CMake ne trouve pas SFML, indique `SFML_DIR` ou configure le prefix de vcpkg.
 
 - `include/` : types et interfaces
 - `src/` : moteur, rendu et point d'entree
-- `tests/` : tests du modele
 
 ## Feuille de route
 
