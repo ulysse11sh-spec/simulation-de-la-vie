@@ -112,6 +112,7 @@ int main() {
                            hovered_particle != 0) {
                     simulation.remove_particle(hovered_particle);
                     if (selected_particle == hovered_particle) selected_particle = 0;
+                    else if (selected_particle > hovered_particle) --selected_particle;
                     dragging_particle = 0;
                 }
             }
