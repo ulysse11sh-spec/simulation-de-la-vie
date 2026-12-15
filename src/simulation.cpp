@@ -93,10 +93,8 @@ void Simulation::apply_forces(float dt) {
                 const float d = length(delta);
                 if (d < 0.01F || d > cell_size) continue;
                 const auto direction = normalized(delta, d);
-                const bool bonded = already_bonded(a.id, b.id);
                 const float target = info(a.element).radius + info(b.element).radius + 3.0F;
-                float magnitude = d < target ? (target - d) * 28.0F : -1.6F;
-                if (bonded) magnitude += (d - 15.0F) * bond_spring;
+                const float magnitude = d < target ? (target - d) * 28.0F : -1.6F;
                 const auto force = direction * magnitude;
                 forces[i] -= force; forces[j] += force;
             }
