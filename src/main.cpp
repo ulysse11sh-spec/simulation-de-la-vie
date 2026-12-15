@@ -1,6 +1,7 @@
 #include "simulation.hpp"
 #include <SFML/Graphics.hpp>
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 #include <string>
