@@ -85,7 +85,7 @@ Les particules ajoutees apparaissent au centre de la zone de simulation.
 
 ## Structure du projet
 
-- `include/chemistry.hpp` : catalogue des particules fictives.
+- `include/particle_types.hpp` : catalogue des particules fictives.
 - `include/simulation.hpp` : modeles des particules, molecules et protocellule.
 - `src/simulation.cpp` : forces, liaisons, chaleur et formation des molecules.
 - `src/main.cpp` : fenetre, controles, survol et panneau d'information.
