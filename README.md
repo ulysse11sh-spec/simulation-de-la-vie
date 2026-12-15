@@ -81,7 +81,7 @@ Cette condition est une definition de jeu provisoire, pas une affirmation sur l'
 | [ / ] | Diminuer / augmenter la temperature de 5 degres |
 | Echap | Quitter |
 
-Les particules ajoutees apparaissent au centre de la zone de simulation.
+Les particules ajoutees avec les raccourcis apparaissent au centre de la zone de simulation. En mode editeur, le clic gauche les place a l'endroit choisi. Les touches de type servent alors a choisir la particule a placer (1 = Orgen, 2 = Potrom, etc.).
 
 ## Structure du projet
 
