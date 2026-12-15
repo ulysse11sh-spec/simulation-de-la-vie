@@ -1,5 +1,5 @@
 #pragma once
-#include "chemistry.hpp"
+#include "particle_types.hpp"
 #include <SFML/System/Vector2.hpp>
 #include <cstdint>
 #include <string>
