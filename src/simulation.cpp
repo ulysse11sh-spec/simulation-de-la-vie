@@ -43,11 +43,9 @@ void Simulation::add_random_particles(std::size_t count) {
     static std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<float> x(30.0F, std::max(31.0F, world_size_.x - 30.0F));
     std::uniform_real_distribution<float> y(30.0F, std::max(31.0F, world_size_.y - 30.0F));
-    std::discrete_distribution<std::size_t> pick([] {
-        std::array<double, particle_types.size()> weights{};
-        for (std::size_t i = 0; i < weights.size(); ++i) weights[i] = particle_types[i].rarity;
-        return weights;
-    }());
+    std::array<double, particle_types.size()> weights{};
+    for (std::size_t i = 0; i < weights.size(); ++i) weights[i] = particle_types[i].rarity;
+    std::discrete_distribution<std::size_t> pick(weights.begin(), weights.end());
     for (std::size_t i = 0; i < count; ++i)
         add_particle(static_cast<ParticleType>(pick(rng)), {x(rng), y(rng)});
 }
@@ -88,8 +86,9 @@ bool Simulation::can_bond(const Particle& a, const Particle& b,
     for (const auto index : molecules_[molecule_a].particle_indices) seen[index_of(particles_[index].type)] = true;
     for (const auto index : molecules_[molecule_b].particle_indices) seen[index_of(particles_[index].type)] = true;
     seen[index_of(ta)] = true; seen[index_of(tb)] = true;
-    const auto distinct = static_cast<std::size_t>(std::count(seen.begin(), seen.end(), true));
-    return distinct <= 6;
+    // Les assemblages de plus de six types restent possibles, mais leur
+    // fragilite est appliquee au moment du calcul de resistance des liaisons.
+    return true;
 }
 
 void Simulation::update_molecules() {
@@ -184,6 +183,13 @@ void Simulation::update_bonds() {
                 if (a.type == ParticleType::Potrom || b.type == ParticleType::Potrom) strength *= 1.7F;
                 if (a.type == ParticleType::Gravitron && b.type == ParticleType::Gravitron) strength *= 2.5F;
                 if (a.type == ParticleType::Brisonium || b.type == ParticleType::Brisonium) strength *= 0.5F;
+                std::array<bool, particle_types.size()> combined_types{};
+                for (const auto index : molecules_[molecule_of[i]].particle_indices)
+                    combined_types[index_of(particles_[index].type)] = true;
+                for (const auto index : molecules_[molecule_of[j]].particle_indices)
+                    combined_types[index_of(particles_[index].type)] = true;
+                const auto type_count = static_cast<std::size_t>(std::count(combined_types.begin(), combined_types.end(), true));
+                if (type_count > 6) strength *= 0.35F;
                 bonds_.push_back({a.id, b.id, strength});
             }
         }
@@ -220,12 +226,6 @@ void Simulation::apply_forces(float dt) {
                     (b.type == ParticleType::Orgen && a.type == ParticleType::Potrom)) magnitude -= 3.0F;
                 if (a.type == ParticleType::Grabium || b.type == ParticleType::Grabium) magnitude -= 2.4F;
                 if (a.type == ParticleType::Catalium || b.type == ParticleType::Catalium) magnitude -= 1.0F;
-                if (bonded) {
-                    const auto bond = std::find_if(bonds_.begin(), bonds_.end(), [&](const Bond& item) {
-                        return (item.a == a.id && item.b == b.id) || (item.a == b.id && item.b == a.id);
-                    });
-                    if (bond != bonds_.end()) magnitude += (d - 17.0F) * bond_spring_placeholder;
-                }
                 if (a.type == ParticleType::Gravitron && b.type == ParticleType::Gravitron) magnitude -= 7.0F;
                 if (a.type == ParticleType::Gravitron || b.type == ParticleType::Gravitron)
                     magnitude -= gravity_pulse_ * 3.0F;
@@ -298,6 +298,17 @@ void Simulation::update(float delta_seconds) {
             (b.type == ParticleType::Heater && a.type == ParticleType::Potrom)) {
             a.temperature += 18.0F * dt;
             b.temperature += 18.0F * dt;
+        }
+        // Orgen agit comme conducteur thermique : il transmet une partie
+        // de son ecart de temperature a la particule liee.
+        if (a.type == ParticleType::Orgen) {
+            const float transfer = (a.temperature - b.temperature) * 0.12F * dt;
+            a.temperature -= transfer;
+            b.temperature += transfer;
+        } else if (b.type == ParticleType::Orgen) {
+            const float transfer = (b.temperature - a.temperature) * 0.12F * dt;
+            b.temperature -= transfer;
+            a.temperature += transfer;
         }
     }
     apply_forces(dt);
